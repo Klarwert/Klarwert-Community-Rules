@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Community-gepflegte Händler-Kategorisierungen und Bank-CSV-Profile für Klarwert (https://github.com/Klarwert/Klarwert). Reine Daten, kein ausführbarer Code.",
+  "description": "Gemeinsam gepflegte Händler und Bankformate für Klarwert (https://github.com/Klarwert/Klarwert).",
   "license": "CC0-1.0",
   "engines": {
     "node": ">=20"
@@ -16,6 +16,6 @@
   },
   "devDependencies": {
     "ajv": "^8.17.1",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.12"
   }
 }

@@ -1,34 +1,21 @@
-# Migrationsnotiz: Übernahme der Seed-Daten aus `Klarwert/community-repo-template`
+# Notizen zu Umstellungen
 
-Diese Datei dokumentiert, wie die 15 ursprünglich in `Klarwert/community-repo-template/data/merchants.json`
-vorbereiteten Händler in das `merchants/*.json`-Modell dieses Repos übernommen wurden — und warum dabei
-**keiner der ursprünglichen `template_key`-Werte unverändert übernommen werden konnte**.
+## Dezember 2026: `stable` statt `main`
 
-## Befund
+Bis Version 0.1.x hat die App `dist/` von `main` geladen, und ein Bot hat die Dateien dort nach jeder
+Änderung neu gebaut. Ab 0.2.0 liest sie nur den Branch `stable`, den der Ablauf „Freigeben“ schreibt.
+Der Bot ist weg, `main` lässt sich dadurch vollständig schützen. `dist/` bleibt auf `main` liegen,
+damit ältere Versionen weiter etwas finden.
 
-Die Vorlage verwendete Kategorie-Keys mit Bindestrichen (z. B. `lebenshaltung.lebensmittel-und-getraenke`,
-`freizeit.shopping`, `transport.tanken`, `wohnen.telekommunikation`). Die tatsächliche, aktuelle
-`TEMPLATE_CATEGORIES`-Liste in `Klarwert/src/db/repositories/categories.ts` verwendet durchgängig
-Unterstriche statt Bindestriche und andere Top-Level-Namen (`mobilitaet` statt `transport`,
-`shopping_unterhaltung`/`lebenshaltung` statt `freizeit`). **Keiner der ursprünglichen Keys existiert im
-aktuellen Schema.** `applyMerchantDataRelease()` in der App würde für jeden dieser Keys `null` zurückbekommen
-und den Händler ohne Kategorie anlegen — lautlos, ohne Fehlermeldung.
+Die 16 vorhandenen Händler haben jetzt dieselben Kategorien und Schreibweisen wie die Liste, die die
+App mitbringt. Vorher hätte ein Update „ALDI Markt Berlin“ wieder unbekannt gemacht, denn ein Eintrag
+von hier ersetzt den mitgelieferten vollständig. Dazu kommt der genaue Name (`name_exact`), damit
+„ALDI“ allein nicht bei ALDI TALK landet. Telekom und Vodafone stehen wie in der App unter Handy statt
+Festnetz und Internet.
 
-## Korrigierte Zuordnung
+## August 2026: Kategorien aus der alten Vorlage
 
-| Händler | Alter (ungültiger) Key | Neuer, verifizierter Key | Begründung |
-|---|---|---|---|
-| REWE, EDEKA, ALDI, Lidl | `lebenshaltung.lebensmittel-und-getraenke` | `lebenshaltung.lebensmittel_getraenke` | Direkte Entsprechung, nur Schreibweise korrigiert. |
-| dm, Rossmann | `lebenshaltung.drogerie-und-apotheke` | `lebenshaltung.drogerie` | Es gibt keine separate "Apotheke"-Kategorie; dm/Rossmann sind Drogerien, nicht Apotheken. |
-| Amazon | `freizeit.shopping` | `shopping_unterhaltung` (Top-Level) | Kein `freizeit`-Top-Level vorhanden; Amazon ist zu generisch für eine spezifische Unterkategorie, daher bewusst die allgemeine Shopping-Kategorie statt einer falschen Vermutung. |
-| Netflix, Spotify | `freizeit.tv-video-musik` | `shopping_unterhaltung.tv_video_musik` | Direkte Entsprechung unter dem korrekten Top-Level. |
-| Deutsche Bahn | `transport.oeffentlicher-nahverkehr` | `mobilitaet.taxi_oepnv_sharing` | Kein `transport`-Top-Level; ÖPNV/Bahn fällt unter die Sammelkategorie für Taxi/ÖPNV/Sharing. |
-| Shell, Aral | `transport.tanken` | `mobilitaet.tanken` | Direkte Entsprechung unter dem korrekten Top-Level. |
-| Telekom, Vodafone | `wohnen.telekommunikation` | `lebenshaltung.festnetz_internet` | Keine `wohnen.telekommunikation`-Kategorie vorhanden. Beide Anbieter sind primär als Festnetz-/Internet-Provider historisch verankert; Mobilfunk (`lebenshaltung.handy`) wäre die Alternative — Nutzer können lokal überschreiben (`is_modified`). |
-| PayPal, Klarna | `null` | `null` (unverändert) | Zahlungsdienstleister ohne eigene Sachkategorie — bewusst unkategorisiert, der eigentliche Händler steckt im Verwendungszweck. |
-
-## Konsequenz für den Contributor-Workflow
-
-`scripts/validate.mjs` prüft jeden `default_category_template_key` gegen `schema/category-keys.json` —
-ein neuer Beitrag mit einem erfundenen oder veralteten Key wird jetzt **hart abgelehnt**, statt lautlos in der
-App ins Leere zu laufen.
+Die ersten Händler kamen aus `Klarwert/community-repo-template`. Keiner der Kategorie-Schlüssel dort
+(z. B. `freizeit.shopping`) passte zur App, sie hätte die Händler ohne Kategorie angelegt, ohne etwas
+zu melden. Seitdem prüft `npm run validate` jeden Schlüssel gegen
+[`schema/category-keys.json`](schema/category-keys.json).

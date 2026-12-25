@@ -1,37 +1,36 @@
-# Mitmachen bei Klarwert Community Rules
+# Mitmachen
 
-Danke, dass du mithelfen willst! Diese Anleitung setzt **keine** Programmiererfahrung voraus — nur
-Grundkenntnisse in Git/GitHub (klonen, Datei bearbeiten, Pull Request erstellen).
+Schön, dass du helfen willst! Es gibt drei Wege, vom einfachsten zum technischsten. Für alle brauchst
+du ein kostenloses Konto bei GitHub, denn Beiträge sind öffentlich.
 
-## 1. Was ist eine Community Rule?
+**Bitte nie einfügen:** Beträge, Buchungen, IBANs, E-Mail-Adressen, Namen von Privatpersonen (auch
+nicht deine Vermieterin) und keine echte Zeile aus deinem Kontoauszug.
 
-Eine einfache Zuordnung: *"Dieser Text im Kontoauszug gehört zu diesem Händler, und dieser Händler
-gehört normalerweise in diese Kategorie."* Zum Beispiel: "REWE MARKT GMBH" → Händler "REWE" →
-Kategorie "Lebensmittel und Getränke".
+## 1. In der App (am einfachsten)
 
-## 2. Was darf ich hinzufügen?
+**Händler:** Links unten auf **Feedback → Händler vorschlagen**. Klarwert zeigt deine eigenen und
+angepassten Händler, du wählst aus und klickst auf „Auf GitHub vorschlagen“. Denselben Dialog findest
+du unter **Kategorien → Händler** im Menü „⋯“ als „Eigene Händler vorschlagen“.
 
-- Einen **neuen Händler**, den es noch nicht gibt (schau vorher in [`merchants/`](merchants/) nach).
-- Eine **Korrektur** an einem bestehenden Händler (z. B. falsche Kategorie, fehlende Schreibweise).
-- Ein **neues Bank-Import-Profil** für eine Bank, die Klarwert noch nicht automatisch erkennt.
+**Bank:** Links unten auf **Feedback → Bankdatei vorschlagen** und eine Datei wählen, die du bei
+deiner Bank heruntergeladen hast. Klarwert liest nur die Namen der Spalten und erfindet die
+Beispielzeile selbst. Deine Buchungen bleiben auf deinem Computer.
 
-## 3. Was darf ich NICHT hinzufügen?
+In beiden Fällen öffnet sich GitHub mit einem fertigen Text. Du siehst alles noch einmal und schickst
+es selbst ab.
 
-- **Keine echten Kontodaten**: keine Beträge, keine Buchungsdaten, keine IBANs, keine Namen realer
-  Personen, keine E-Mail-Adressen.
-- **Keine echten CSV-Zeilen** aus deinem eigenen Kontoauszug — Bank-Profile brauchen nur *frei
-  erfundene* Beispielzeilen mit derselben Spaltenstruktur.
-- **Keinen Code, keine SQL-Befehle, kein HTML** — nur die in den Beispieldateien gezeigten,
-  einfachen Textfelder.
-- **Keine "cleveren" Regex-Muster**, die du nicht erklären kannst — sie werden automatisch geprüft
-  und bei Verdacht auf gefährliche Muster abgelehnt (siehe [SECURITY.md](SECURITY.md)).
+## 2. Mit einem Formular
 
-## 4. Wie erstelle ich einen neuen Händler?
+[Formular öffnen](https://github.com/Klarwert/Klarwert-Community-Rules/issues/new/choose), „Händler
+vorschlagen“ oder „Bank vorschlagen“ wählen und ausfüllen.
 
-1. Öffne einen bestehenden Ordner-Eintrag als Vorlage, z. B. [`merchants/rewe.json`](merchants/rewe.json).
-2. Erstelle eine neue Datei `merchants/<name>.json` — `<name>` ist ein kurzer, eindeutiger Name nur mit
-   Kleinbuchstaben, Ziffern und Unterstrichen (z. B. `edeka`, `deutsche_bahn`).
-3. Fülle die Felder aus:
+## 3. Mit einer eigenen Änderung (Pull Request)
+
+Für alle, die GitHub kennen. In der App führt „Direkt als Änderung einreichen“ zu einer fertig
+ausgefüllten Datei. Von Hand geht es so:
+
+Ein Händler ist eine Datei `merchants/<kurzname>.json`, zum Beispiel
+[`merchants/rewe.json`](merchants/rewe.json):
 
 ```json
 {
@@ -39,64 +38,76 @@ Kategorie "Lebensmittel und Getränke".
   "display_name": "Mein Händler",
   "default_category_template_key": "lebenshaltung.lebensmittel_getraenke",
   "status": "active",
-  "aliases": [
-    { "type": "name_exact", "value": "mein haendler" },
-    { "type": "name_fuzzy", "value": "mein haendler filiale" }
-  ]
+  "aliases": [{ "type": "name_fuzzy", "value": "mein haendler" }]
 }
 ```
 
-Wichtig: `canonical_name` im Inhalt muss **exakt** dem Dateinamen entsprechen (ohne `.json`).
+- `canonical_name` ist gleich dem Dateinamen: Kleinbuchstaben, Ziffern und Unterstriche. Bringt die
+  App den Händler schon mit, muss es derselbe Kurzname sein, sonst gibt es ihn doppelt.
+- `default_category_template_key` steht in [`schema/category-keys.json`](schema/category-keys.json).
+  `null` ist für Dienste wie PayPal, hinter denen alles stecken kann.
+- `aliases` sind die Schreibweisen auf dem Kontoauszug, Groß- und Kleinschreibung ist egal:
 
-**Alias-Typen:**
-- `name_exact` — muss exakt (nach Kleinschreibung) auf den Empfänger-Text passen.
-- `name_fuzzy` — erlaubt kleine Abweichungen (Rechtsform, Filialnummer, o. Ä.).
-- `regex` — nur für Fortgeschrittene, wird streng geprüft (siehe [SECURITY.md](SECURITY.md)); im
-  Zweifel `name_fuzzy` verwenden.
+  | `type` | passt, wenn | wofür |
+  |---|---|---|
+  | `name_fuzzy` | der Name als ganzes Wort vorkommt | der Normalfall |
+  | `name_exact` | dort genau dieser Name steht | alltägliche Wörter wie „Star“ oder „Otto“ |
+  | `regex` | das Suchmuster passt | nur, wenn es anders nicht geht |
 
-## 5. Wie finde ich den richtigen `category_template_key`?
+Ein Bankformat ist eine Datei in [`bank-profiles/`](bank-profiles/). Nimm eine vorhandene als Vorlage.
+Alle Felder erklären die Dateien in [`schema/`](schema/).
 
-Öffne [`schema/category-keys.json`](schema/category-keys.json) — das ist die vollständige, exakte
-Liste aller Kategorien, die die Klarwert-App kennt. **Verwende nur einen Key aus dieser Liste, rate
-nie und übernimm keinen Key aus einer alten Vorlage oder einem anderen Projekt.** Findest du keine
-passende Kategorie, setze `"default_category_template_key": null` und beschreibe im Pull Request,
-warum keine Kategorie passt (z. B. bei Zahlungsdienstleistern wie PayPal, wo der eigentliche Händler
-im Verwendungszweck steht, nicht im Empfängernamen).
-
-## 6. Wie teste ich meine Änderung?
+Danach prüfen (braucht [Node.js](https://nodejs.org) ab Version 20) und einen Pull Request gegen
+`main` öffnen:
 
 ```bash
-npm install   # einmalig
-npm run validate   # prüft alle Dateien inkl. deiner neuen
-npm test           # führt zusätzlich die Testsuite aus
+npm ci
+npm test
 ```
 
-`npm run validate` sagt dir genau, welche Zeile welcher Datei ein Problem hat. Ein grünes ✅ bedeutet:
-deine Änderung ist strukturell korrekt und sicher genug für einen Pull Request.
+## Was danach passiert
 
-## 7. Wie erstelle ich einen Pull Request?
+Eine automatische Prüfung läuft, dann liest ein Mensch deinen Beitrag. Übernommen wird nichts von
+selbst. In die Apps kommt er mit der nächsten Freigabe.
 
-1. Fork dieses Repository, klone deinen Fork.
-2. Erstelle einen neuen Branch, z. B. `git checkout -b add-mein-haendler`.
-3. Füge deine Datei hinzu, committe sie: `git add merchants/mein_haendler.json && git commit -m "feat: Händler Mein Händler hinzufügen"`.
-4. Push und öffne auf GitHub einen Pull Request gegen `Klarwert/Klarwert-Community-Rules` (`main`).
-5. Fülle die Checkliste im PR-Template aus.
+Bankformate prüfen wir besonders gründlich, denn vertauschte Spalten oder ein falsches Komma würden
+Beträge verfälschen.
 
-Kein GitHub/Git-Erfahrung? Nutze stattdessen das [Issue-Formular](../../issues/new/choose) — ein
-Mensch übernimmt dann die technische Umsetzung für dich.
+---
 
-## 8. Was passiert danach?
+## Für Betreuende
 
-- Eine automatische Prüfung (GitHub Actions) läuft über deinen PR und kommentiert das Ergebnis.
-- Ein Mensch (Maintainer) liest deinen Beitrag und die Begründung im PR.
-- **Es gibt in dieser ersten Version kein automatisches Zusammenführen** — jeder Beitrag wird bewusst
-  von einem Menschen geprüft und gemerged, egal wie viele Personen denselben Vorschlag machen.
-- Nach dem Merge wird automatisch eine neue Distributionsdatei gebaut. Klarwert-Nutzer sehen deinen
-  Beitrag beim nächsten "Regel-Update prüfen" in der App — mit einer Vorschau, bevor sie ihn übernehmen.
+### Beitrag übernehmen
 
-## Bank-Profile: zusätzliche Sorgfalt
+```bash
+gh issue view 12 --json body --jq .body | node scripts/from-issue.mjs
+```
 
-Ein falsches Bank-Profil (vertauschte Spalten, falsches Dezimaltrennzeichen) kann echte Kontostände
-verfälschen — deshalb werden Bank-Profile **immer manuell** geprüft, unabhängig davon, wie viele Leute
-denselben Vorschlag machen. Achte besonders darauf, dass `column_map` exakt zu den `headers` passt und
-deine `sample_rows` dieselbe Spaltenanzahl haben.
+Das Skript liest den Text aus der App oder dem Händler-Formular, prüft ihn und legt die Dateien an.
+Eine angehängte Datei übergibst du mit ihrem Pfad: `node scripts/from-issue.mjs <Datei>`. Danach mit
+`git diff` ansehen, auf einem eigenen Branch committen und als Pull Request öffnen. Das Bank-Formular
+überträgst du von Hand.
+
+Worauf achten: Ist es wirklich ein Händler und keine Privatperson? Stimmt die Kategorie für die
+meisten? Ist der Name zu alltäglich für `name_fuzzy`? Bringt die App ihn schon unter einem anderen
+Kurznamen mit?
+
+### Freigeben
+
+1. Auf GitHub **Actions → Freigeben → Run workflow** (Branch `main`).
+2. Der Ablauf prüft, baut und schreibt nach `stable`. Die Zusammenfassung zeigt, was neu, geändert
+   und zurückgezogen ist.
+
+Die Apps finden den neuen Stand nach wenigen Minuten.
+
+### Fehler zurücknehmen
+
+Auf `main` korrigieren und neu freigeben. **Nie eine Datei löschen**, denn wer den Eintrag schon hat,
+behält ihn dann. Zum Zurückziehen `"status": "deprecated"` setzen, die App schaltet den Händler dann
+ab. Fehlt ein Eintrag, bricht die Freigabe mit einem Hinweis ab. Ein Bankformat lässt sich in der App
+nicht zurückziehen, hier hilft nur eine korrigierte Fassung unter demselben Namen.
+
+### `dist/` auf `main`
+
+Diese beiden Dateien lesen nur noch die Versionen 0.1.x. Neuere Apps nehmen `stable`. Von selbst
+ändert sich hier nichts mehr, wer mag, frischt sie mit `npm run build` auf.

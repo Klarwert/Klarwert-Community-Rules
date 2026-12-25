@@ -4,7 +4,7 @@
   "default_category_template_key": null,
   "status": "active",
   "aliases": [
-    { "type": "name_exact", "value": "paypal" },
-    { "type": "name_fuzzy", "value": "paypal europe" }
+    { "type": "name_fuzzy", "value": "paypal" },
+    { "type": "name_exact", "value": "paypal" }
   ]
 }

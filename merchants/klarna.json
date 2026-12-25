@@ -4,7 +4,7 @@
   "default_category_template_key": null,
   "status": "active",
   "aliases": [
-    { "type": "name_exact", "value": "klarna" },
-    { "type": "name_fuzzy", "value": "klarna bank" }
+    { "type": "name_fuzzy", "value": "klarna" },
+    { "type": "name_exact", "value": "klarna" }
   ]
 }

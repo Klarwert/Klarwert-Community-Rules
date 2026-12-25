@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_version": "02cbd0bc46c7",
+  "source_version": "e15342011ec2",
   "merchants": [
     {
       "canonical_name": "aldi",
@@ -9,19 +9,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "aldi"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "aldi sued"
-        },
-        {
-          "type": "name_fuzzy",
-          "field": "counterparty",
-          "value": "aldi nord"
+          "value": "aldi"
         }
       ]
     },
@@ -32,19 +27,29 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "amazon"
         },
         {
           "type": "name_fuzzy",
           "field": "counterparty",
-          "value": "amazon.de"
+          "value": "amzn"
         },
         {
           "type": "name_fuzzy",
           "field": "counterparty",
-          "value": "amazon eu"
+          "value": "amz"
+        },
+        {
+          "type": "name_exact",
+          "field": "counterparty",
+          "value": "amazon"
+        },
+        {
+          "type": "name_exact",
+          "field": "counterparty",
+          "value": "amzn"
         }
       ]
     },
@@ -55,14 +60,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "aral"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "aral tankstelle"
+          "value": "aral"
         }
       ]
     },
@@ -73,19 +78,34 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
-          "field": "counterparty",
-          "value": "db vertrieb"
-        },
-        {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "deutsche bahn"
         },
         {
           "type": "name_fuzzy",
           "field": "counterparty",
+          "value": "db vertrieb"
+        },
+        {
+          "type": "name_fuzzy",
+          "field": "counterparty",
+          "value": "db fernverkehr"
+        },
+        {
+          "type": "name_fuzzy",
+          "field": "counterparty",
           "value": "db bahn"
+        },
+        {
+          "type": "name_fuzzy",
+          "field": "counterparty",
+          "value": "bahn.de"
+        },
+        {
+          "type": "name_exact",
+          "field": "counterparty",
+          "value": "deutsche bahn"
         }
       ]
     },
@@ -96,19 +116,29 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
-          "field": "counterparty",
-          "value": "dm drogerie"
-        },
-        {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "dm-drogerie markt"
         },
         {
           "type": "name_fuzzy",
           "field": "counterparty",
+          "value": "dm drogerie"
+        },
+        {
+          "type": "name_fuzzy",
+          "field": "counterparty",
           "value": "dm drogeriemarkt"
+        },
+        {
+          "type": "name_fuzzy",
+          "field": "counterparty",
+          "value": "dm fil"
+        },
+        {
+          "type": "name_exact",
+          "field": "counterparty",
+          "value": "dm-drogerie markt"
         }
       ]
     },
@@ -119,14 +149,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "edeka"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "edeka markt"
+          "value": "edeka"
         }
       ]
     },
@@ -137,14 +167,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "klarna"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "klarna bank"
+          "value": "klarna"
         }
       ]
     },
@@ -155,14 +185,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "lidl"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "lidl vertriebs"
+          "value": "lidl"
         }
       ]
     },
@@ -173,19 +203,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "netflix"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "netflix international"
-        },
-        {
-          "type": "regex",
-          "field": "purpose",
-          "value": "(einkauf bei|bestellung bei|shop|verkaeufer|händler)[a-zäöü: ]{0,20}netflix"
+          "value": "netflix"
         }
       ]
     },
@@ -196,14 +221,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "paypal"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "paypal europe"
+          "value": "paypal"
         }
       ]
     },
@@ -214,19 +239,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "rewe"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "rewe markt"
-        },
-        {
-          "type": "name_fuzzy",
-          "field": "counterparty",
-          "value": "rewe online"
+          "value": "rewe"
         }
       ]
     },
@@ -237,14 +257,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "rossmann"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "dirk rossmann"
+          "value": "rossmann"
         }
       ]
     },
@@ -255,14 +275,14 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "shell"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "shell tankstelle"
+          "value": "shell"
         }
       ]
     },
@@ -273,32 +293,32 @@
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "spotify"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "spotify ab"
-        },
-        {
-          "type": "regex",
-          "field": "purpose",
-          "value": "(einkauf bei|bestellung bei|shop|verkaeufer|händler)[a-zäöü: ]{0,20}spotify"
+          "value": "spotify"
         }
       ]
     },
     {
       "canonical_name": "telekom",
       "display_name": "Telekom",
-      "default_category_template_key": "lebenshaltung.festnetz_internet",
+      "default_category_template_key": "lebenshaltung.handy",
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "telekom"
+        },
+        {
+          "type": "name_fuzzy",
+          "field": "counterparty",
+          "value": "deutsche telekom"
         },
         {
           "type": "name_fuzzy",
@@ -306,27 +326,27 @@
           "value": "telekom deutschland"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "deutsche telekom"
+          "value": "telekom"
         }
       ]
     },
     {
       "canonical_name": "vodafone",
       "display_name": "Vodafone",
-      "default_category_template_key": "lebenshaltung.festnetz_internet",
+      "default_category_template_key": "lebenshaltung.handy",
       "status": "active",
       "aliases": [
         {
-          "type": "name_exact",
+          "type": "name_fuzzy",
           "field": "counterparty",
           "value": "vodafone"
         },
         {
-          "type": "name_fuzzy",
+          "type": "name_exact",
           "field": "counterparty",
-          "value": "vodafone gmbh"
+          "value": "vodafone"
         }
       ]
     }

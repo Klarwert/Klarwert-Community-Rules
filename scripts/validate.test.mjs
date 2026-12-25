@@ -4,7 +4,6 @@ import {
   validateMerchantFile,
   validateBankProfileFile,
   checkCrossFileAliasDuplicates,
-  checkDuplicateCanonicalNames,
   runFullValidation,
   slugify,
 } from "./validate.mjs";
@@ -20,7 +19,7 @@ function validMerchant(overrides = {}) {
   };
 }
 
-describe("checkRegexSafety (ReDoS-Heuristik)", () => {
+describe("checkRegexSafety (mindestens so streng wie die App)", () => {
   it("akzeptiert einfache, ungefährliche Patterns", () => {
     expect(checkRegexSafety("netflix").safe).toBe(true);
     expect(checkRegexSafety("amazon\\.de").safe).toBe(true);
@@ -34,15 +33,31 @@ describe("checkRegexSafety (ReDoS-Heuristik)", () => {
     expect(checkRegexSafety("([a-zA-Z]+)*$").safe).toBe(false);
   });
 
-  it("lehnt unverhältnismäßig hohe Wiederholungszähler ab (ReDoS-Klasse 2)", () => {
-    expect(checkRegexSafety("a{1000,}").safe).toBe(false);
-    expect(checkRegexSafety("a{5,500}").safe).toBe(false);
-    expect(checkRegexSafety("a{1,20}").safe).toBe(true);
+  it("lehnt jede Wiederholung einer Gruppe ab, auch eine harmlose", () => {
+    expect(checkRegexSafety("(a|a)*b").safe).toBe(false);
+    expect(checkRegexSafety("(ab){2}").safe).toBe(false);
+    expect(checkRegexSafety("((a)+)+").safe).toBe(false);
   });
 
-  it("lehnt Patterns mit zu vielen Quantifizierern insgesamt ab (Gesamtkomplexität)", () => {
-    const tooComplex = "a+b+c+d+e+f+g+h+i+j+k+l+";
-    expect(checkRegexSafety(tooComplex).safe).toBe(false);
+  it("lehnt Rückverweise ab", () => {
+    expect(checkRegexSafety("(a)\\1").safe).toBe(false);
+    expect(checkRegexSafety("(?<x>a)\\k<x>").safe).toBe(false);
+  });
+
+  it("erlaubt höchstens zwei offene Wiederholungen", () => {
+    expect(checkRegexSafety("a+b*").safe).toBe(true);
+    expect(checkRegexSafety("a+b*c{2,}").safe).toBe(false);
+  });
+
+  it("erlaubt höchstens vier begrenzte Wiederholungen bis 50", () => {
+    expect(checkRegexSafety("a{1,20}").safe).toBe(true);
+    expect(checkRegexSafety("a{5,500}").safe).toBe(false);
+    expect(checkRegexSafety("a{1000,}").safe).toBe(false);
+    expect(checkRegexSafety("a{2}b{2}c{2}d{2}e{2}").safe).toBe(false);
+  });
+
+  it("zählt Zeichen in Klammern und maskierte Zeichen nicht mit", () => {
+    expect(checkRegexSafety("[+*]a\\+b\\*c\\+").safe).toBe(true);
   });
 
   it("lehnt ungültige Regex-Syntax ab", () => {
@@ -130,6 +145,19 @@ describe("validateMerchantFile", () => {
     expect(emailErrors.some((e) => e.includes("E-Mail"))).toBe(true);
   });
 
+  it("erkennt IBANs in Vierergruppen und lange Nummern, ohne sie zu wiederholen", () => {
+    for (const value of ["de89 3704 0044 0532 0130 00", "kunde 12345678"]) {
+      const errors = validateMerchantFile(validMerchant({ aliases: [{ type: "name_fuzzy", value }] }), "testmerchant", "x");
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).not.toContain(value);
+    }
+  });
+
+  it("lehnt unsichtbare Zeichen ab", () => {
+    const errors = validateMerchantFile(validMerchant({ display_name: "RE\u200bWE" }), "testmerchant", "x");
+    expect(errors.some((e) => e.includes("unsichtbare Zeichen"))).toBe(true);
+  });
+
   it("erzwingt Längenlimits für display_name und Alias-Werte", () => {
     const errors = validateMerchantFile(validMerchant({ display_name: "x".repeat(200) }), "testmerchant", "x");
     expect(errors.length).toBeGreaterThan(0);
@@ -171,13 +199,28 @@ describe("validateBankProfileFile", () => {
     expect(errors.some((e) => e.includes("Spalten"))).toBe(true);
   });
 
-  it("erlaubt IBAN-förmige Werte in sample_rows (synthetische Beispieldaten sind Teil des Formats)", () => {
-    const errors = validateBankProfileFile(
-      validProfile({ sample_rows: [["01.01.2026", "-10,00", "DE89370400440532013000"]] }),
-      "testbank",
-      "x",
-    );
-    expect(errors).toEqual([]);
+  const withSample = (row, overrides) => validateBankProfileFile(validProfile({ sample_rows: [row], ...overrides }), "testbank", "x");
+
+  it("erlaubt eine erfundene IBAN in der Beispielzeile, aber keine echte", () => {
+    expect(withSample(["01.01.2026", "-10,00", "DE12345678901234567890"])).toEqual([]);
+    expect(withSample(["01.01.2026", "-10,00", "DE89 3704 0044 0532 0130 00"])[0]).toContain("IBAN");
+  });
+
+  it("merkt, wenn die Beispielzeile nicht zu Datum oder Zahlenformat passt", () => {
+    expect(withSample(["01.01.26", "-10,00", "x"])[0]).toContain("date_format");
+    expect(withSample(["01.01.2026", "-10.00", "x"])[0]).toContain("decimal_format");
+    expect(withSample(["01.01.2026", "-1.234,56 €", "x"])).toEqual([]);
+    expect(withSample(["2026-01-01", "-1,234.56", "x"], { date_format: "yyyy-MM-dd", decimal_format: "en" })).toEqual([]);
+  });
+
+  it("lehnt unbekannte Bedeutungen und fehlende Pflichtspalten ab", () => {
+    expect(validateBankProfileFile(validProfile({ column_map: { date: "Datum", amount: "Betrag", saldo: "Empfaenger" } }), "testbank", "x")).not.toEqual([]);
+    expect(validateBankProfileFile(validProfile({ column_map: { date: "Datum" } }), "testbank", "x")).not.toEqual([]);
+  });
+
+  it("lehnt eine Zuordnung auf einen doppelten Spaltennamen ab", () => {
+    const errors = validateBankProfileFile(validProfile({ headers: ["Datum", "Betrag", "Betrag"], column_map: { date: "Datum", amount: "Betrag" } }), "testbank", "x");
+    expect(errors[0]).toContain("mehrfach");
   });
 
   it("lehnt ein ungültiges delimiter ab (Enum)", () => {
@@ -186,30 +229,26 @@ describe("validateBankProfileFile", () => {
   });
 });
 
-describe("Cross-File-Prüfungen", () => {
-  it("erkennt doppelte name_exact-Aliase über zwei Händler hinweg", () => {
-    const files = [
-      { data: validMerchant({ canonical_name: "a" }), filePath: "merchants/a.json" },
-      { data: validMerchant({ canonical_name: "b", aliases: [{ type: "name_exact", value: "testmerchant" }] }), filePath: "merchants/b.json" },
-    ];
-    const errors = checkCrossFileAliasDuplicates(files);
-    expect(errors.length).toBe(1);
+describe("checkCrossFileAliasDuplicates", () => {
+  const file = (canonical_name, alias, overrides) => ({
+    data: validMerchant({ canonical_name, aliases: [alias], ...overrides }),
+    filePath: `merchants/${canonical_name}.json`,
   });
 
-  it("erlaubt überlappende name_fuzzy/regex-Aliase (keine harte Eindeutigkeit nötig)", () => {
-    const files = [
-      { data: validMerchant({ canonical_name: "a", aliases: [{ type: "name_fuzzy", value: "shop" }] }), filePath: "a" },
-      { data: validMerchant({ canonical_name: "b", aliases: [{ type: "name_fuzzy", value: "shop" }] }), filePath: "b" },
-    ];
-    expect(checkCrossFileAliasDuplicates(files)).toEqual([]);
+  it("erkennt denselben Namen bei zwei Händlern, auch in anderer Suchart und Schreibung", () => {
+    const files = [file("a", { type: "name_exact", value: "shop" }), file("b", { type: "name_fuzzy", value: "Shop " })];
+    expect(checkCrossFileAliasDuplicates(files)).toHaveLength(1);
   });
 
-  it("erkennt doppelte canonical_name-Werte", () => {
-    const files = [
-      { data: validMerchant({ canonical_name: "dupe" }), filePath: "a.json" },
-      { data: validMerchant({ canonical_name: "dupe" }), filePath: "b.json" },
-    ];
-    expect(checkDuplicateCanonicalNames(files).length).toBe(1);
+  it("beachtet Suchmuster und zurückgezogene Händler nicht", () => {
+    const shop = { type: "name_fuzzy", value: "shop" };
+    expect(checkCrossFileAliasDuplicates([file("a", shop), file("b", shop, { status: "deprecated" })])).toEqual([]);
+    expect(checkCrossFileAliasDuplicates([file("a", { type: "regex", value: "shop" }), file("b", { type: "regex", value: "shop" })])).toEqual([]);
+  });
+
+  it("erlaubt denselben Namen zweimal beim selben Händler", () => {
+    const data = validMerchant({ aliases: [{ type: "name_exact", value: "uber" }, { type: "name_fuzzy", value: "uber" }] });
+    expect(checkCrossFileAliasDuplicates([{ data, filePath: "merchants/uber.json" }])).toEqual([]);
   });
 });
 
@@ -220,8 +259,8 @@ describe("slugify", () => {
   });
 });
 
-describe("runFullValidation gegen die tatsächlichen migrierten Daten im Repo", () => {
-  it("findet keine Fehler in merchants/ und bank-profiles/", () => {
+describe("runFullValidation", () => {
+  it("findet keine Fehler in den Daten dieses Repositorys", () => {
     const { errors } = runFullValidation();
     expect(errors).toEqual([]);
   });

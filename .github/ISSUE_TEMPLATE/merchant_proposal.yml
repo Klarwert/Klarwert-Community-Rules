@@ -1,36 +1,114 @@
-name: Neuer Händler / Kategorie-Korrektur
-description: Schlage einen neuen Händler oder eine Korrektur einer bestehenden Zuordnung vor, wenn du selbst keinen Pull Request erstellen möchtest.
+name: Händler vorschlagen
+description: Ein neuer Händler, eine fehlende Schreibweise oder eine bessere Kategorie.
 title: "Händler: "
 labels: ["merchant-proposal"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Hinweis:** Dieses Issue wird von niemandem automatisch verarbeitet - ein Mensch liest es und
-        erstellt bei Zustimmung einen Pull Request. Wenn du dich mit GitHub auskennst, ist ein
-        [eigener Pull Request](../CONTRIBUTING.md) schneller und direkter.
+        **Am einfachsten geht es in der App:** Feedback → Händler vorschlagen. Dort ist alles schon ausgefüllt.
 
-        **Bitte niemals echte Kontodaten, Beträge oder Namen realer Personen hier einfügen.**
+        Dein Beitrag ist öffentlich. Bitte keine Beträge, keine Kontodaten und keine Namen von Privatpersonen.
   - type: input
-    id: canonical_name
+    id: name
     attributes:
-      label: Händlername (wie er im Kontoauszug erscheint)
-      placeholder: "z. B. REWE, dm, Netflix"
+      label: Name des Händlers
+      placeholder: REWE
     validations:
       required: true
-  - type: input
+  - type: dropdown
     id: category
     attributes:
-      label: Vorgeschlagene Kategorie
-      description: Schau in der App unter Kategorien nach dem genauen Namen, falls möglich.
-      placeholder: "z. B. Lebensmittel und Getränke"
+      label: Kategorie
+      description: Die Namen sind dieselben wie in der App.
+      options:
+        - "Ich bin mir nicht sicher"
+        - "Wohnen"
+        - "Wohnen: Wohnnebenkosten"
+        - "Wohnen: Heimwerken und Garten"
+        - "Wohnen: Strom"
+        - "Wohnen: Gas"
+        - "Wohnen: Möbel und Haushaltsgeräte"
+        - "Wohnen: Haushaltsdienstleistungen"
+        - "Wohnen: Immobilienkredit"
+        - "Wohnen: Miete / Wohngeld"
+        - "Kinder"
+        - "Kinder: Kinderbetreuung und -gruppen"
+        - "Kinder: Taschengeld / Unterhalt"
+        - "Kinder: Spielwaren"
+        - "Lebenshaltung"
+        - "Lebenshaltung: Drogerie"
+        - "Lebenshaltung: Lebensmittel und Getränke"
+        - "Lebenshaltung: Haushaltsbedarf"
+        - "Lebenshaltung: Festnetz und Internet"
+        - "Lebenshaltung: Handy"
+        - "Lebenshaltung: Haustier (-bedarf)"
+        - "Gesundheit und Wellness"
+        - "Gesundheit und Wellness: Arztbesuch / Krankenhaus"
+        - "Gesundheit und Wellness: Arznei- und Heilmittel"
+        - "Gesundheit und Wellness: Wellness und Beauty"
+        - "Einnahmen"
+        - "Einnahmen: Staatliche Leistung und Förderung"
+        - "Einnahmen: Unterhalt"
+        - "Einnahmen: Kapitaleinkommen"
+        - "Einnahmen: Bareinzahlung"
+        - "Einnahmen: Mieteinnahmen"
+        - "Einnahmen: Rente und Pension"
+        - "Einnahmen: Gehalt"
+        - "Versicherung"
+        - "Versicherung: Unfallversicherung"
+        - "Versicherung: Krankenversicherung"
+        - "Versicherung: Wohngebäudeversicherung"
+        - "Versicherung: Hausratversicherung"
+        - "Versicherung: Rechtsschutzversicherung"
+        - "Versicherung: Haftpflichtversicherung"
+        - "Versicherung: Pflegeversicherung"
+        - "Versicherung: Berufsunfähigkeitsversicherung"
+        - "Versicherung: Tierversicherung"
+        - "Versicherung: Kranken-Zusatzversicherung"
+        - "Versicherung: Risiko-Lebensversicherung"
+        - "Versicherung: Reiseversicherung"
+        - "Freizeit, Hobbies und Soziales"
+        - "Freizeit, Hobbies und Soziales: Kirche / Spende"
+        - "Freizeit, Hobbies und Soziales: Freizeitaktivitäten"
+        - "Freizeit, Hobbies und Soziales: Restaurant / Cafe / Bar"
+        - "Freizeit, Hobbies und Soziales: Sport und Fitness"
+        - "Mobilität"
+        - "Mobilität: KFZ-Versicherung"
+        - "Mobilität: KFZ-Kredit / Leasingrate / KFZ-Kauf"
+        - "Mobilität: KFZ-Sonstige"
+        - "Mobilität: Tanken"
+        - "Mobilität: Taxi / ÖPNV / Car- und Bikesharing"
+        - "Sparen und Anlegen"
+        - "Sparen und Anlegen: Festgeld / Tagesgeld / Sparkonto"
+        - "Sparen und Anlegen: Bausparen"
+        - "Sparen und Anlegen: Kapitallebensversicherung"
+        - "Sparen und Anlegen: Private Rentenversicherung"
+        - "Sparen und Anlegen: Wertpapieranlage"
+        - "Sparen und Anlegen: Wertgegenstände und andere Anlagen"
+        - "Shopping und Unterhaltung"
+        - "Shopping und Unterhaltung: Bücher / Zeitungen / Zeitschriften"
+        - "Shopping und Unterhaltung: Bekleidung / Schuhe / Accessoires"
+        - "Shopping und Unterhaltung: Unterhaltungselektronik und Software"
+        - "Shopping und Unterhaltung: Büromaterial"
+        - "Shopping und Unterhaltung: TV / Video / Musik"
+        - "Reisen"
+        - "Reisen: Hotel und Unterkunft"
+        - "Reisen: Pauschalreise"
+        - "Reisen: Transport"
+        - "Bank und Kredit"
+        - "Bank und Kredit: Kontentransfer"
+        - "Bank und Kredit: Bankgebühren"
+        - "Bank und Kredit: Barauszahlung"
+        - "Bank und Kredit: Kreditkartenabrechnung"
+        - "Bank und Kredit: Kredittilgung und -zinsen"
     validations:
       required: true
   - type: textarea
-    id: aliases
+    id: spellings
     attributes:
-      label: Weitere Schreibweisen (optional)
-      description: Falls der Händler im Kontoauszug unter mehreren Namen auftaucht.
+      label: So steht er auf dem Kontoauszug
+      description: Eine Schreibweise pro Zeile. Ort, Filialnummer und Datum kannst du weglassen.
       placeholder: |
-        - REWE MARKT GMBH
-        - REWE ONLINE
+        rewe markt
+        rewe online

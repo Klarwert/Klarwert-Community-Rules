@@ -1,292 +1,205 @@
 #!/usr/bin/env node
-// Validiert alle Dateien unter merchants/ und bank-profiles/ gegen das jeweilige JSON-Schema plus
-// zusätzliche, über reines JSON-Schema hinausgehende Prüfungen (Datei=canonical_name, gültige
-// Kategorie-Keys, Cross-File-Duplikate, ReDoS-Heuristik, Längenlimits). Ziel: die Daten sind nach
-// erfolgreicher Validierung tatsächlich vertrauenswürdig genug für einen automatisierten Build,
-// nicht nur syntaktisch wohlgeformt.
-//
-// Exportiert alle Prüffunktionen einzeln, damit scripts/validate.test.mjs sie isoliert testen kann.
-// Als CLI ausgeführt (`node scripts/validate.mjs`) validiert es das gesamte Repo und beendet sich
-// mit Exit-Code 1, sobald mindestens ein Fehler gefunden wurde (für CI).
+// Prüft alle Dateien in merchants/ und bank-profiles/: Aufbau (schema/), Kategorien, doppelte Namen,
+// Suchmuster und Hinweise auf persönliche Daten. Aufruf: npm run validate
 
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import Ajv from "ajv";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export const MERCHANT_SCHEMA = JSON.parse(readFileSync(path.join(ROOT, "schema/merchant.schema.json"), "utf8"));
-export const BANK_PROFILE_SCHEMA = JSON.parse(readFileSync(path.join(ROOT, "schema/bank-profile.schema.json"), "utf8"));
-export const CATEGORY_KEYS = new Set(JSON.parse(readFileSync(path.join(ROOT, "schema/category-keys.json"), "utf8")).keys);
+const readJson = (file) => JSON.parse(readFileSync(path.join(ROOT, file), "utf8"));
+
+export const MERCHANT_SCHEMA = readJson("schema/merchant.schema.json");
+export const BANK_PROFILE_SCHEMA = readJson("schema/bank-profile.schema.json");
+/** Schlüssel → Name, wie er in der App steht */
+export const CATEGORIES = readJson("schema/category-keys.json").categories;
+export const CATEGORY_KEYS = new Set(Object.keys(CATEGORIES));
 
 const ajv = new Ajv({ allErrors: true, strict: true });
-const validateMerchantSchema = ajv.compile(MERCHANT_SCHEMA);
-const validateBankProfileSchema = ajv.compile(BANK_PROFILE_SCHEMA);
+const matchesMerchantSchema = ajv.compile(MERCHANT_SCHEMA);
+const matchesBankProfileSchema = ajv.compile(BANK_PROFILE_SCHEMA);
 
 /**
- * Konservative, rein statische ReDoS-Heuristik statt einer laufzeitbasierten Timeout-Prüfung.
- *
- * Warum keine Timeout-Prüfung: JavaScript kann eine einmal gestartete, synchrone `RegExp.test()`-
- * Ausführung nicht von außen unterbrechen (Single-Threaded, kein Preemption) - ein `setTimeout`/
- * `Promise.race` "Timeout" um einen Regex-Test herum würde den hängenden Aufruf NICHT stoppen,
- * sondern nur so tun, als sei geprüft worden (der Validierungsprozess selbst würde weiter hängen).
- * Das wäre exakt die "scheinbar sichere, aber unzuverlässige" Lösung, die hier bewusst vermieden
- * wird. Eine echte Unterbrechung bräuchte einen Worker-Thread/Kindprozess mit hartem `terminate()` -
- * für ein Daten-Repo mit überschaubarer Regel-Menge ist das ein unverhältnismäßiger Mehraufwand
- * gegenüber einer konservativen, deterministischen Heuristik, die im Zweifel eher zu viel als zu
- * wenig ablehnt (siehe Analyse-Phase: "keine komplizierte Sicherheitslösung, die selbst unsicher ist").
- *
- * Diese Heuristik ist bewusst KEIN vollständiger ReDoS-Beweis (algorithmisch nicht entscheidbar),
- * sondern ein Best-Effort-Filter gegen die bekanntesten, häufigsten Angriffsklassen:
- *   1. Verschachtelte Quantifizierer: (a+)+, (a*)*, (a+)*, (a*)+, (a{2,})+ ...
- *   2. Sehr große Wiederholungszähler in {n,m}-Angaben (auch ohne Verschachtelung teuer).
- *   3. Zu viele Quantifizierer insgesamt (Gesamtkomplexität begrenzen).
+ * Lässt nur Suchmuster zu, die sicher schnell sind, denn ein langsames würde die App einfrieren.
+ * Muss mindestens so streng sein wie `isRegexPatternSafe` in Klarwert/src/db/repositories/merchants.ts:
+ * Lehnt die App ein einziges Muster ab, übernimmt sie die ganze Datei nicht.
  */
 export function checkRegexSafety(pattern) {
-  if (pattern.length > 200) {
-    return { safe: false, reason: "Regex-Pattern länger als 200 Zeichen." };
-  }
-
-  // 1. Verschachtelte Quantifizierer: eine Gruppe, die selbst einen Quantifizierer enthält, gefolgt
-  // von einem weiteren Quantifizierer auf die Gruppe. Deckt keine beliebig tiefe Verschachtelung ab,
-  // aber die überwältigende Mehrheit real vorkommender ReDoS-Patterns.
-  const nestedQuantifier = /\([^()]*[+*][^()]*\)[+*]/;
-  if (nestedQuantifier.test(pattern)) {
-    return { safe: false, reason: "Verschachtelte Quantifizierer erkannt (z. B. \"(a+)+\") - klassisches ReDoS-Muster." };
-  }
-
-  // 2. Sehr große explizite Wiederholungszähler ({500,}, {10,1000}, ...).
-  const largeRepeat = /\{(\d+)(,(\d+)?)?\}/g;
-  let m;
-  while ((m = largeRepeat.exec(pattern))) {
-    const min = Number(m[1]);
-    const max = m[3] !== undefined ? Number(m[3]) : min;
-    if (min > 50 || max > 200) {
-      return { safe: false, reason: `Unverhältnismäßig hoher Wiederholungszähler {${m[1]}${m[2] ?? ""}}.` };
-    }
-  }
-
-  // 3. Gesamtkomplexität: mehr als 10 Quantifizierer in einem Pattern sind für eine simple
-  // Namens-/Zweck-Erkennung nicht plausibel und erhöhen das Risiko unerwarteter Backtracking-Explosion
-  // durch Kombination mehrerer für sich harmloser Quantifizierer.
-  const quantifierCount = (pattern.match(/[+*]|\{\d+(,\d*)?\}/g) ?? []).length;
-  if (quantifierCount > 10) {
-    return { safe: false, reason: `Zu viele Quantifizierer (${quantifierCount}) - Pattern zu komplex für eine Alias-Regel.` };
-  }
-
+  const unsafe = (reason) => ({ safe: false, reason });
+  if (pattern.length > 200) return unsafe("länger als 200 Zeichen.");
   try {
-    // eslint-disable-next-line no-new
     new RegExp(pattern, "i");
   } catch (e) {
-    return { safe: false, reason: `Ungültige Regex-Syntax: ${e.message}` };
+    return unsafe(`kein gültiges Muster (${e.message}).`);
   }
-
+  if (/\\[1-9k]/.test(pattern)) return unsafe("Rückverweise wie \\1 sind nicht erlaubt.");
+  // Maskierte Zeichen und Zeichenklassen durch ein Zeichen ersetzen, übrig bleibt der Aufbau.
+  const structure = pattern.replace(/\\./g, "x").replace(/\[[^\]]*\]/g, "x");
+  if (/\)(?:[*+]|\{)/.test(structure)) return unsafe("Eine ganze Gruppe darf sich nicht wiederholen, z. B. (a+)+.");
+  if ((structure.match(/[*+]|\{\d+,\}/g) ?? []).length > 2) return unsafe("höchstens zwei offene Wiederholungen (+, *, {n,}).");
+  const limits = [...structure.matchAll(/\{(\d+)(?:,(\d*))?\}/g)].map((m) => Number(m[2] || m[1]));
+  if (limits.length > 4 || limits.some((n) => n > 50)) return unsafe("höchstens vier Wiederholungen {n} oder {n,m}, jede bis 50.");
   return { safe: true };
 }
 
-/** Feldnamen/Muster, die auf versehentlich eingefügte echte (personenbezogene/sensible) Daten hindeuten. */
-const SENSITIVE_VALUE_PATTERNS = [
-  { name: "IBAN", re: /\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b/ },
-  { name: "E-Mail-Adresse", re: /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i },
-  { name: "lange Ziffernfolge (Konto-/Kartennummer?)", re: /\d{10,}/ },
+const EMAIL = { name: "eine E-Mail-Adresse", test: (s) => /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(s) };
+/** Dieselben Muster, vor denen auch die App warnt (Klarwert/src/lib/contribute.ts) */
+const PERSONAL = [
+  { name: "eine IBAN", test: (s) => /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/i.test(s) },
+  EMAIL,
+  { name: "eine Konto-, Karten- oder Kundennummer", test: (s) => /\d{8,}/.test(s) },
 ];
 
-function checkNoSensitiveData(strings, filePath, errors) {
-  for (const s of strings) {
-    for (const { name, re } of SENSITIVE_VALUE_PATTERNS) {
-      if (re.test(s)) {
-        errors.push(`${filePath}: Wert "${s}" sieht aus wie ${name} - Community-Dateien dürfen niemals personenbezogene/sensible Daten enthalten.`);
-      }
-    }
-  }
+/** Erfundene IBANs haben fast nie eine richtige Prüfziffer, echte immer. */
+function hasRealIban(text) {
+  return (text.match(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){10,30}\b/gi) ?? []).some((found) => {
+    const iban = found.replace(/ /g, "").toUpperCase();
+    const digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => c.charCodeAt(0) - 55);
+    return BigInt(digits) % 97n === 1n;
+  });
 }
 
-/** Validiert eine einzelne Merchant-Datei. Gibt eine Liste von Fehlermeldungen zurück (leer = gültig). */
-export function validateMerchantFile(data, fileBaseName, filePath) {
+/** Der Wert selbst steht nicht in der Meldung, sonst stünde er dauerhaft im öffentlichen Protokoll. */
+function checkTexts(texts, patterns, filePath) {
   const errors = [];
-
-  if (!validateMerchantSchema(data)) {
-    for (const err of validateMerchantSchema.errors) {
-      errors.push(`${filePath}: ${err.instancePath || "(root)"} ${err.message}`);
+  for (const [field, text] of texts) {
+    if (/[\p{Cc}\p{Cf}]/u.test(text)) errors.push(`${filePath}: ${field} enthält unsichtbare Zeichen.`);
+    for (const { name, test } of patterns) {
+      if (test(text)) errors.push(`${filePath}: ${field} sieht aus wie ${name}. Persönliche Daten gehören nicht hierher.`);
     }
-    return errors; // Bei Schema-Fehlern lohnen sich Folgeprüfungen auf denselben Daten nicht.
   }
+  return errors;
+}
 
+const schemaErrors = (validate, filePath) => validate.errors.map((e) => `${filePath}: ${e.instancePath || "(ganze Datei)"} ${e.message}`);
+
+/** Prüft einen Händler. Ergebnis ist eine Liste von Fehlern, leer heißt gültig. */
+export function validateMerchantFile(data, fileBaseName, filePath) {
+  if (!matchesMerchantSchema(data)) return schemaErrors(matchesMerchantSchema, filePath);
+  const errors = [];
   if (data.canonical_name !== fileBaseName) {
     errors.push(`${filePath}: canonical_name ("${data.canonical_name}") muss exakt dem Dateinamen ("${fileBaseName}") entsprechen.`);
   }
-
-  if (data.default_category_template_key && !CATEGORY_KEYS.has(data.default_category_template_key)) {
-    errors.push(
-      `${filePath}: default_category_template_key "${data.default_category_template_key}" ist kein gültiger Klarwert-Kategorie-Key ` +
-        `(siehe schema/category-keys.json). Nicht raten oder aus einer alten Vorlage übernehmen - im Zweifel im PR nachfragen.`,
-    );
+  const category = data.default_category_template_key;
+  if (category && !CATEGORY_KEYS.has(category)) {
+    errors.push(`${filePath}: "${category}" ist kein gültiger Klarwert-Kategorie-Key. Alle gültigen stehen in schema/category-keys.json.`);
   }
-
   for (const alias of data.aliases) {
-    if (alias.type === "regex") {
-      const check = checkRegexSafety(alias.value);
-      if (!check.safe) {
-        errors.push(`${filePath}: Alias-Regex "${alias.value}" abgelehnt: ${check.reason}`);
-      }
-    }
+    const check = alias.type === "regex" ? checkRegexSafety(alias.value) : { safe: true };
+    if (!check.safe) errors.push(`${filePath}: Suchmuster "${alias.value}" abgelehnt: ${check.reason}`);
   }
-
-  checkNoSensitiveData(
-    [data.display_name, ...data.aliases.map((a) => a.value)],
-    filePath,
-    errors,
-  );
-
-  return errors;
+  const texts = [["display_name", data.display_name], ...data.aliases.map((a, i) => [`aliases[${i}]`, a.value])];
+  return [...errors, ...checkTexts(texts, PERSONAL, filePath)];
 }
 
-/** Validiert eine einzelne Bank-Profil-Datei. */
-export function validateBankProfileFile(data, fileBaseName, filePath) {
+const DATE_PARTS = { yyyy: "\\d{4}", yy: "\\d{2}", MM: "\\d{2}", M: "\\d{1,2}", dd: "\\d{2}", d: "\\d{1,2}" };
+const datePattern = (format) => new RegExp(`^${format.replace(/yyyy|yy|MM|M|dd|d|\./g, (part) => DATE_PARTS[part] ?? "\\.")}$`);
+const AMOUNT = {
+  de: /^[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/,
+  en: /^[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/,
+};
+
+/** Passt die Beispielzeile zum angegebenen Format? Ein Fehler hier würde Beträge verfälschen. */
+function checkSampleRow(row, data, filePath) {
+  if (row.length !== data.headers.length) {
+    return [`${filePath}: Die Beispielzeile hat ${row.length} Spalten, "headers" hat ${data.headers.length}.`];
+  }
   const errors = [];
-
-  if (!validateBankProfileSchema(data)) {
-    for (const err of validateBankProfileSchema.errors) {
-      errors.push(`${filePath}: ${err.instancePath || "(root)"} ${err.message}`);
-    }
-    return errors;
-  }
-
-  const expectedSlug = slugify(data.name);
-  if (fileBaseName !== expectedSlug) {
-    errors.push(`${filePath}: Dateiname ("${fileBaseName}") sollte dem slugifizierten "name" ("${expectedSlug}") entsprechen.`);
-  }
-
-  const mappedHeaders = new Set(Object.values(data.column_map));
-  for (const h of mappedHeaders) {
-    if (!data.headers.includes(h)) {
-      errors.push(`${filePath}: column_map referenziert Header "${h}", der nicht in "headers" vorkommt.`);
+  const cell = (role) => (data.column_map[role] === undefined ? "" : row[data.headers.indexOf(data.column_map[role])].trim());
+  for (const role of ["date", "value_date"]) {
+    if (cell(role) && !datePattern(data.date_format).test(cell(role))) {
+      errors.push(`${filePath}: Das Datum "${cell(role)}" passt nicht zu date_format "${data.date_format}".`);
     }
   }
-  for (const row of data.sample_rows) {
-    if (row.length !== data.headers.length) {
-      errors.push(`${filePath}: sample_row hat ${row.length} Spalten, "headers" hat ${data.headers.length} - müssen übereinstimmen.`);
-    }
+  const amount = cell("amount").replace(/\s*(€|EUR)$/, "");
+  if (amount && !AMOUNT[data.decimal_format].test(amount)) {
+    errors.push(`${filePath}: Der Betrag "${amount}" passt nicht zu decimal_format "${data.decimal_format}".`);
   }
-
-  // Bewusst KEIN checkNoSensitiveData() auf sample_rows: Bank-Profile brauchen laut Schema/Konzept
-  // absichtlich strukturell echt aussehende, aber frei erfundene Beispielwerte (inkl. IBAN-förmiger
-  // Strings), um die Spaltenzuordnung zu demonstrieren. Eine automatisierte Prüfung kann "sieht aus
-  // wie eine IBAN" nicht von "ist zufällig eine erfundene, aber gültig aussehende IBAN" unterscheiden -
-  // das Prinzip "immer synthetische Beispieldaten" ist hier ein Vertrauens-/Review-Grundsatz
-  // (dokumentiert in CONTRIBUTING.md, geprüft im PR durch Menschen), keine automatisierbare Regel.
-
-  return errors;
+  if (row.some(hasRealIban)) errors.push(`${filePath}: Die Beispielzeile enthält eine IBAN mit richtiger Prüfziffer. Bitte eine erfundene nehmen.`);
+  return [...errors, ...checkTexts(row.map((text, i) => [`Beispielwert in Spalte ${i + 1}`, text]), [EMAIL], filePath)];
 }
 
+/** Prüft ein Bankformat. */
+export function validateBankProfileFile(data, fileBaseName, filePath) {
+  if (!matchesBankProfileSchema(data)) return schemaErrors(matchesBankProfileSchema, filePath);
+  const errors = [];
+  if (fileBaseName !== slugify(data.name)) {
+    errors.push(`${filePath}: Der Dateiname muss "${slugify(data.name)}.json" sein, passend zu "name".`);
+  }
+  for (const header of new Set(Object.values(data.column_map))) {
+    const count = data.headers.filter((h) => h === header).length;
+    if (count === 0) errors.push(`${filePath}: column_map referenziert Header "${header}", der nicht in "headers" vorkommt.`);
+    if (count > 1) errors.push(`${filePath}: Die Spalte "${header}" gibt es mehrfach, die Zuordnung wäre nicht eindeutig.`);
+  }
+  if (errors.length > 0) return errors;
+  const texts = [["name", data.name], ...data.headers.map((text, i) => [`headers[${i}]`, text])];
+  return [...checkTexts(texts, PERSONAL, filePath), ...data.sample_rows.flatMap((row) => checkSampleRow(row, data, filePath))];
+}
+
+/** Dateiname eines Bankformats. Dieselbe Regel steht in Klarwert/src/lib/contribute.ts. */
 export function slugify(name) {
   return name
     .toLowerCase()
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
 
-function loadJsonFiles(dir) {
-  if (!existsDir(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".json"))
-    .map((f) => {
-      const filePath = path.relative(ROOT, path.join(dir, f));
-      const baseName = f.slice(0, -".json".length);
-      let data;
-      try {
-        data = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
-      } catch (e) {
-        return { filePath, baseName, data: null, parseError: e.message };
-      }
-      return { filePath, baseName, data, parseError: null };
-    });
-}
-
-function existsDir(dir) {
-  try {
-    return readdirSync(dir) !== undefined;
-  } catch {
-    return false;
-  }
-}
-
-/** Cross-File-Prüfung: zwei verschiedene Händler dürfen nicht denselben eindeutigen Alias-Wert beanspruchen. */
+/** Derselbe Name darf nicht zu zwei Händlern gehören, sonst entschiede der Zufall. */
 export function checkCrossFileAliasDuplicates(merchantFiles) {
-  const errors = [];
-  const seen = new Map(); // "type|field|value" -> canonical_name
-  for (const { data, filePath } of merchantFiles) {
-    if (!data) continue;
-    for (const alias of data.aliases ?? []) {
-      if (alias.type !== "name_exact") continue; // fuzzy/regex dürfen sich bewusst überschneiden (Priorität regelt die App)
-      const key = `${alias.type}|${alias.field ?? "counterparty"}|${alias.value.trim().toLowerCase()}`;
-      const existing = seen.get(key);
-      if (existing && existing.canonical_name !== data.canonical_name) {
-        errors.push(
-          `${filePath}: name_exact-Alias "${alias.value}" ist bereits von "${existing.canonical_name}" (${existing.filePath}) belegt - ` +
-            `zwei Händler dürfen keinen identischen exakten Alias beanspruchen.`,
-        );
-      } else {
-        seen.set(key, { canonical_name: data.canonical_name, filePath });
-      }
-    }
-  }
-  return errors;
-}
-
-export function checkDuplicateCanonicalNames(merchantFiles) {
   const errors = [];
   const seen = new Map();
   for (const { data, filePath } of merchantFiles) {
-    if (!data) continue;
-    const existing = seen.get(data.canonical_name);
-    if (existing) {
-      errors.push(`${filePath}: canonical_name "${data.canonical_name}" bereits verwendet in ${existing} (Dateiname sollte das ohnehin verhindern - Datei umbenennen).`);
-    } else {
-      seen.set(data.canonical_name, filePath);
+    if (data?.status !== "active" || !Array.isArray(data.aliases)) continue;
+    for (const alias of data.aliases) {
+      if (alias.type === "regex" || typeof alias.value !== "string") continue;
+      const key = `${alias.field ?? "counterparty"}|${alias.value.trim().toLowerCase()}`;
+      const other = seen.get(key);
+      if (other && other !== filePath) errors.push(`${filePath}: "${alias.value}" gehört schon zu ${other}.`);
+      else seen.set(key, filePath);
     }
   }
   return errors;
 }
 
+function loadJsonFiles(dir) {
+  if (!existsSync(path.join(ROOT, dir))) return [];
+  return readdirSync(path.join(ROOT, dir))
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => {
+      const entry = { filePath: `${dir}/${file}`, baseName: file.slice(0, -".json".length) };
+      try {
+        return { ...entry, data: readJson(entry.filePath), parseError: null };
+      } catch (e) {
+        return { ...entry, data: null, parseError: e.message };
+      }
+    });
+}
+
 export function runFullValidation() {
-  const errors = [];
-  const merchantFiles = loadJsonFiles(path.join(ROOT, "merchants"));
-  const bankProfileFiles = loadJsonFiles(path.join(ROOT, "bank-profiles"));
-
-  for (const f of merchantFiles) {
-    if (f.parseError) {
-      errors.push(`${f.filePath}: ungültiges JSON (${f.parseError})`);
-      continue;
-    }
-    errors.push(...validateMerchantFile(f.data, f.baseName, f.filePath));
-  }
-  for (const f of bankProfileFiles) {
-    if (f.parseError) {
-      errors.push(`${f.filePath}: ungültiges JSON (${f.parseError})`);
-      continue;
-    }
-    errors.push(...validateBankProfileFile(f.data, f.baseName, f.filePath));
-  }
-
-  errors.push(...checkCrossFileAliasDuplicates(merchantFiles));
-  errors.push(...checkDuplicateCanonicalNames(merchantFiles));
-
+  const merchantFiles = loadJsonFiles("merchants");
+  const bankProfileFiles = loadJsonFiles("bank-profiles");
+  const check = (files, validate) =>
+    files.flatMap((f) => (f.parseError ? [`${f.filePath}: kein gültiges JSON (${f.parseError})`] : validate(f.data, f.baseName, f.filePath)));
+  const errors = [
+    ...check(merchantFiles, validateMerchantFile),
+    ...check(bankProfileFiles, validateBankProfileFile),
+    ...checkCrossFileAliasDuplicates(merchantFiles),
+  ];
   return { errors, merchantFiles, bankProfileFiles };
 }
 
-// CLI-Einstieg (nur wenn direkt ausgeführt, nicht beim Import aus validate.test.mjs).
-if (import.meta.url === `file://${process.argv[1]}`) {
+/** Wurde diese Datei direkt gestartet (und nicht nur eingebunden)? */
+export const isCli = (url) => Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url));
+
+if (isCli(import.meta.url)) {
   const { errors, merchantFiles, bankProfileFiles } = runFullValidation();
   if (errors.length > 0) {
-    console.error(`\n❌ ${errors.length} Validierungsfehler:\n`);
-    for (const e of errors) console.error(`  - ${e}`);
-    console.error("");
+    console.error(`❌ ${errors.length} Fehler:\n${errors.map((e) => `  - ${e}`).join("\n")}`);
     process.exit(1);
   }
-  console.log(`✅ ${merchantFiles.length} Händler, ${bankProfileFiles.length} Bank-Profile - alle gültig.`);
+  console.log(`✅ ${merchantFiles.length} Händler und ${bankProfileFiles.length} Bankformate, alles gültig.`);
 }

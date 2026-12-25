@@ -4,8 +4,11 @@
   "default_category_template_key": "mobilitaet.taxi_oepnv_sharing",
   "status": "active",
   "aliases": [
-    { "type": "name_exact", "value": "db vertrieb" },
-    { "type": "name_exact", "value": "deutsche bahn" },
-    { "type": "name_fuzzy", "value": "db bahn" }
+    { "type": "name_fuzzy", "value": "deutsche bahn" },
+    { "type": "name_fuzzy", "value": "db vertrieb" },
+    { "type": "name_fuzzy", "value": "db fernverkehr" },
+    { "type": "name_fuzzy", "value": "db bahn" },
+    { "type": "name_fuzzy", "value": "bahn.de" },
+    { "type": "name_exact", "value": "deutsche bahn" }
   ]
 }

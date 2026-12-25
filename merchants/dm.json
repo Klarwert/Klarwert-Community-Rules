@@ -4,8 +4,10 @@
   "default_category_template_key": "lebenshaltung.drogerie",
   "status": "active",
   "aliases": [
-    { "type": "name_exact", "value": "dm drogerie" },
-    { "type": "name_exact", "value": "dm-drogerie markt" },
-    { "type": "name_fuzzy", "value": "dm drogeriemarkt" }
+    { "type": "name_fuzzy", "value": "dm-drogerie markt" },
+    { "type": "name_fuzzy", "value": "dm drogerie" },
+    { "type": "name_fuzzy", "value": "dm drogeriemarkt" },
+    { "type": "name_fuzzy", "value": "dm fil" },
+    { "type": "name_exact", "value": "dm-drogerie markt" }
   ]
 }

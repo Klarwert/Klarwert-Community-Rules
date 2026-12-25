@@ -1,0 +1,68 @@
+name: Freigeben
+
+# Bringt den Stand von main in alle Apps: prüfen, bauen, auf den Branch `stable` schreiben. Nur von
+# dort lädt die App. Startet nie von selbst, sondern nur, wenn jemand mit Schreibrecht auf
+# „Run workflow“ klickt.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freigeben
+
+jobs:
+  pruefen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
+  freigeben:
+    needs: pruefen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+
+      - name: Mit der letzten Freigabe vergleichen
+        id: vergleich
+        run: |
+          mkdir "$RUNNER_TEMP/alt"
+          if git ls-remote --exit-code --heads origin stable; then
+            git fetch --depth=1 origin refs/heads/stable:refs/remotes/origin/stable
+            git archive refs/remotes/origin/stable dist | tar -x -C "$RUNNER_TEMP/alt"
+          fi
+          node scripts/compare.mjs "$RUNNER_TEMP/alt/dist"
+
+      # `stable` enthält nur dist/ und die Lizenz. Jede Freigabe ist dort ein Commit, ohne --force.
+      - name: Auf stable schreiben
+        if: steps.vergleich.outputs.geaendert == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/stable-index"
+          git add --force dist LICENSE
+          parent=$(git rev-parse --verify --quiet refs/remotes/origin/stable || true)
+          commit=$(git commit-tree "$(git write-tree)" ${parent:+-p "$parent"} -m "Freigabe $(date -u +%F) aus ${GITHUB_SHA::12}")
+          gh auth setup-git
+          git push origin "$commit:refs/heads/stable"

@@ -1,27 +1,31 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/Klarwert/Klarwert-Community-Rules/schema/bank-profile.schema.json",
-  "title": "Klarwert Community Bank Profile",
-  "description": "Beschreibt AUSSCHLIESSLICH die Struktur eines Bank-CSV-Exports (Spalten, Trennzeichen, Formate). Sample-Zeilen sind IMMER synthetisch erfundene Beispieldaten, niemals echte exportierte Kontodaten.",
+  "title": "Klarwert Bankformat",
+  "description": "Aufbau einer Kontoauszug-Datei: Spalten, Trennzeichen, Schreibweise von Datum und Betrag. Beispielzeilen sind immer erfunden.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "country", "status", "delimiter", "encoding", "date_format", "decimal_format", "headers", "column_map", "sample_rows"],
   "properties": {
     "name": {
       "type": "string",
-      "description": "Menschenlesbarer Name, MUSS exakt dem Dateinamen (slugifiziert) entsprechen.",
+      "description": "Name der Bank. Der Dateiname ergibt sich daraus: klein geschrieben, mit Bindestrichen.",
       "minLength": 1,
       "maxLength": 80
     },
     "country": {
       "type": "string",
-      "description": "ISO-3166-1-alpha-2-Ländercode, für den dieses CSV-Format gilt.",
+      "description": "Land nach ISO 3166-1, z. B. DE.",
       "pattern": "^[A-Z]{2}$"
     },
     "status": { "type": "string", "enum": ["active", "deprecated"] },
     "delimiter": { "type": "string", "enum": [",", ";", "\t"] },
     "encoding": { "type": "string", "enum": ["utf-8", "windows-1252"] },
-    "date_format": { "type": "string", "maxLength": 20 },
+    "date_format": {
+      "type": "string",
+      "description": "z. B. dd.MM.yyyy, dd.MM.yy, MM/dd/yyyy oder yyyy-MM-dd",
+      "pattern": "^[dMy]{1,4}([./-])[dMy]{1,4}\\1[dMy]{1,4}$"
+    },
     "decimal_format": { "type": "string", "enum": ["de", "en"] },
     "headers": {
       "type": "array",
@@ -31,8 +35,29 @@
     },
     "column_map": {
       "type": "object",
-      "minProperties": 1,
-      "additionalProperties": { "type": "string", "maxLength": 100 }
+      "description": "Bedeutung → Spaltenname. Die Bedeutungen entsprechen ColumnRole in Klarwert/src/lib/import/bankProfiles.ts.",
+      "additionalProperties": false,
+      "required": ["date", "amount"],
+      "properties": {
+        "date": { "$ref": "#/definitions/column" },
+        "value_date": { "$ref": "#/definitions/column" },
+        "amount": { "$ref": "#/definitions/column" },
+        "counterparty": { "$ref": "#/definitions/column" },
+        "counterparty_incoming": { "$ref": "#/definitions/column" },
+        "counterparty_outgoing": { "$ref": "#/definitions/column" },
+        "purpose": { "$ref": "#/definitions/column" },
+        "external_id": { "$ref": "#/definitions/column" },
+        "transaction_type": { "$ref": "#/definitions/column" },
+        "card_payment_at": { "$ref": "#/definitions/column" },
+        "cash_withdrawal_at": { "$ref": "#/definitions/column" },
+        "recipient_iban": { "$ref": "#/definitions/column" },
+        "recipient_bic": { "$ref": "#/definitions/column" },
+        "recipient_account_number": { "$ref": "#/definitions/column" },
+        "description": { "$ref": "#/definitions/column" },
+        "bank_category": { "$ref": "#/definitions/column" },
+        "bank_subcategory": { "$ref": "#/definitions/column" },
+        "bank_account_label": { "$ref": "#/definitions/column" }
+      }
     },
     "import_all_columns": { "type": "boolean" },
     "extract_counterparty_from_purpose": { "type": "boolean" },
@@ -45,5 +70,8 @@
         "items": { "type": "string", "maxLength": 200 }
       }
     }
+  },
+  "definitions": {
+    "column": { "type": "string", "minLength": 1, "maxLength": 100 }
   }
 }

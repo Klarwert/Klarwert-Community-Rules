@@ -1,41 +1,41 @@
-name: Neues Bank-Import-Profil
-description: Schlage ein CSV-Spaltenformat für eine noch nicht unterstützte Bank vor.
+name: Bank vorschlagen
+description: Klarwert erkennt den Kontoauszug deiner Bank noch nicht.
 title: "Bank-Profil: "
 labels: ["bank-profile-proposal"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Wichtig:** Bank-Profile werden strenger geprüft als Händler-Zuordnungen, weil ein falsches
-        Profil (vertauschte Spalten, falsches Dezimaltrennzeichen) echte Kontostände verfälschen kann.
-        Es gibt hierfür **kein** automatisches Verfahren - ein Maintainer prüft jedes Profil manuell.
+        **Am einfachsten geht es in der App:** Feedback → Bankdatei vorschlagen. Klarwert liest dort nur den Aufbau deiner Datei und erfindet die Beispielzeile selbst.
 
-        **Nur frei erfundene Beispielzeilen einfügen, niemals eine echte exportierte CSV-Zeile.**
+        Dein Beitrag ist öffentlich. **Bitte keine echte Zeile aus deinem Kontoauszug einfügen.**
   - type: input
-    id: bank_name
+    id: name
     attributes:
       label: Name der Bank
+      placeholder: Sparda-Bank
     validations:
       required: true
   - type: textarea
     id: headers
     attributes:
-      label: Spaltenüberschriften (aus der ersten Zeile deiner CSV-Datei)
+      label: Zeile mit den Spaltennamen
+      description: Öffne die Datei mit einem Texteditor und kopiere nur diese eine Zeile.
+      placeholder: Buchungstag;Empfänger;Verwendungszweck;Betrag
       render: text
     validations:
       required: true
   - type: textarea
     id: sample_row
     attributes:
-      label: Ein frei erfundenes Beispiel (gleiche Spaltenanzahl, erfundene Werte)
-      description: Ersetze jeden echten Wert durch ein Fantasiebeispiel, z. B. "Musterladen GmbH" statt eines echten Händlers.
+      label: Eine erfundene Zeile dazu
+      description: So geschrieben wie in deiner Datei, aber mit ausgedachtem Datum, Namen und Betrag.
+      placeholder: 02.01.2026;Musterladen;Einkauf Beispiel;-12,34
       render: text
     validations:
       required: true
-  - type: dropdown
-    id: delimiter
+  - type: textarea
+    id: notes
     attributes:
-      label: Trennzeichen
-      options: [";", ",", "Tab"]
-    validations:
-      required: true
+      label: Gibt es etwas zu beachten?
+      description: Zum Beispiel, wenn ein Spaltenname nicht verrät, was darin steht.

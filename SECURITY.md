@@ -1,53 +1,24 @@
-# Security Policy
-
-Dieses Repository enthält ausschließlich **deklarative Daten** (Händler→Kategorie-Zuordnungen,
-Bank-CSV-Spaltenformate) — keinen ausführbaren Code. Der Schaden, den ein fehlerhafter oder
-bösartiger Beitrag anrichten kann, ist dadurch strukturell begrenzt: Klarwert schreibt aus diesen
-Daten ausschließlich in die Tabellen `merchants`/`merchant_aliases`, liest nie Beträge/Kontodaten und
-führt keinen der übermittelten Werte als Code aus.
-
-## Was wir trotzdem ernst nehmen
-
-### ReDoS über `regex`-Aliase
-
-Der `regex`-Alias-Typ wird von der Klarwert-App bei **jeder** Transaktions-Kategorisierung ausgeführt
-(`new RegExp(value).test(...)`). Ein böswillig oder versehentlich konstruiertes Pattern mit
-katastrophalem Backtracking (z. B. `(a+)+$`) kann die App bei jedem Import einfrieren.
-
-**Gegenmaßnahme:** `npm run validate` prüft jedes `regex`-Alias gegen eine konservative, statische
-Heuristik (siehe `checkRegexSafety()` in [`scripts/validate.mjs`](scripts/validate.mjs)):
-verschachtelte Quantifizierer, unverhältnismäßig hohe Wiederholungszähler und Gesamtkomplexität werden
-abgelehnt. Diese Heuristik ist **kein formaler Beweis** (ReDoS-Erkennung ist algorithmisch nicht
-allgemein entscheidbar), sondern ein bewusst konservativer Filter, der im Zweifel eher zu viele als
-zu wenige Patterns ablehnt. Wir verzichten bewusst auf eine Laufzeit-Timeout-Prüfung, weil eine
-`setTimeout`/`Promise.race`-basierte "Timeout"-Prüfung eine bereits hängende, synchrone
-`RegExp.test()`-Ausführung in JavaScript **nicht tatsächlich unterbrechen kann** — das wäre eine
-scheinbar sichere, in Wirklichkeit aber wirkungslose Lösung.
-
-Zusätzlich vertraut die Klarwert-App Community-Daten nicht blind: der Download wird vor der
-Verarbeitung mit einem Laufzeit-Schema validiert (siehe Klarwert-App-Repo,
-`src/db/repositories/merchants.ts`).
-
-### Keine automatisierte PR-Verarbeitung mit Shell-Zugriff
-
-Eine frühere interne Vorlage für dieses Projekt enthielt eine GitHub Action, die Issue-Inhalte per
-`execSync()` in Git-Befehle einsetzte — das ist eine Command-Injection-Schwachstelle (beliebiger
-Shell-Code über einen präparierten Issue-Titel/-Body). Diese Version verzichtet bewusst vollständig
-auf jede Automatisierung, die Fremdeingaben (Issue-Body, PR-Titel, o. Ä.) in einen Shell-Befehl oder
-`git`-Aufruf einsetzt. Der einzige automatisierte Schreibzugriff (`.github/workflows/ci.yml`, Job
-`publish-dist`) verarbeitet ausschließlich bereits gemergte, menschlich reviewte Inhalte auf `main`.
-
-### Keine personenbezogenen Daten
-
-`npm run validate` lehnt Werte ab, die wie eine IBAN oder E-Mail-Adresse aussehen. Das ist eine
-zusätzliche Absicherung, **kein Ersatz** für Sorgfalt beim Beitragen — siehe [CONTRIBUTING.md](CONTRIBUTING.md).
+# Sicherheit
 
 ## Eine Schwachstelle melden
 
-Bitte melde Sicherheitsprobleme (z. B. ein Regex-Pattern, das die Prüfung umgeht, oder eine Lücke in
-der Validierung) über den "Security"-Tab dieses GitHub-Repositories (privater Meldeweg) oder per
-E-Mail über das Profil des Maintainers, nicht über ein öffentliches Issue.
+Bitte nicht öffentlich, sondern über **Security → Report a vulnerability** in diesem Repository. Das
+sehen nur die Betreuenden. Dazu gehören zum Beispiel ein Suchmuster, das die Prüfung umgeht, oder ein
+Weg, ungeprüfte Daten nach `stable` zu bringen.
 
-## Unterstützte Version
+Es gilt immer nur der Stand auf `stable`. Fehler beheben wir mit einer neuen Freigabe.
 
-Es gibt nur einen aktiven Stand: `main`. Ältere Distributionsdateien werden nicht rückwirkend gepatcht.
+## Was hier passieren könnte, und was davor schützt
+
+Das Repository enthält nur Daten, keinen Code, den die App ausführt. Ein schlechter Eintrag könnte
+Buchungen falsch einordnen, aber keine Beträge ändern und nichts auslesen.
+
+| Risiko | Schutz |
+|---|---|
+| Ungeprüfte Daten gelangen in die Apps | Die App liest nur `stable`. Dorthin schreibt nur der Ablauf „Freigeben“, und den startet immer ein Mensch. |
+| Ein Suchmuster friert die App ein | Nur einfache Muster sind erlaubt: keine Wiederholung von Gruppen, keine Rückverweise, wenige Wiederholungen. Die App prüft beim Laden noch einmal. |
+| Ein Beitrag schleust Befehle ein | Kein Ablauf verarbeitet Texte aus Issues oder Titel von Pull Requests. `scripts/from-issue.mjs` läuft nur bei Betreuenden, liest den Text als Daten und schreibt nur geprüfte Einträge. |
+| Ein Pull Request verändert das Repository | Die Prüfung läuft nur mit Leserechten. Schreiben darf allein der Schritt, der freigibt. |
+| Fremder Code in den Abläufen | Alle Actions sind auf einen festen Commit gesetzt, Installationsskripte von npm-Paketen sind aus. |
+| Persönliche Daten werden veröffentlicht | IBANs, E-Mail-Adressen und lange Nummern lehnt die Prüfung ab, in Beispielzeilen jede IBAN mit richtiger Prüfziffer. Namen von Personen erkennt sie nicht, darauf achtet der Mensch. |
+| Ein Bankformat verfälscht Beträge | Beispielzeile, Datum und Zahlenformat müssen zusammenpassen, dazu kommt immer eine Prüfung von Hand. |

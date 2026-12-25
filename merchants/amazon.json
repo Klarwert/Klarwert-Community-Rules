@@ -4,8 +4,10 @@
   "default_category_template_key": "shopping_unterhaltung",
   "status": "active",
   "aliases": [
+    { "type": "name_fuzzy", "value": "amazon" },
+    { "type": "name_fuzzy", "value": "amzn" },
+    { "type": "name_fuzzy", "value": "amz" },
     { "type": "name_exact", "value": "amazon" },
-    { "type": "name_fuzzy", "value": "amazon.de" },
-    { "type": "name_fuzzy", "value": "amazon eu" }
+    { "type": "name_exact", "value": "amzn" }
   ]
 }

@@ -1,17 +1,10 @@
-## Was ändert dieser PR?
+## Was ändert sich?
 
-<!-- z. B. "Neuer Händler: dm-Drogeriemarkt" oder "Kategorie-Korrektur für Netflix" -->
+<!-- Zum Beispiel: neuer Händler „Testladen“, oder andere Kategorie für Netflix -->
 
-## Checkliste
+## Woher weißt du, dass es stimmt?
 
-- [ ] `npm run validate` lokal ausgeführt und **grün**
-- [ ] `npm test` lokal ausgeführt und **grün**
-- [ ] Ich habe **keine** echten Kontodaten, Beträge, Daten, IBANs, Namen realer Personen oder sonstige
-      private/personenbezogene Informationen in diesem PR eingereicht
-- [ ] Bei einem neuen/geänderten `default_category_template_key`: ich habe die Kategorie in
-      [`schema/category-keys.json`](../schema/category-keys.json) gefunden (nicht geraten)
-- [ ] Bei einem neuen Bank-Profil: alle `sample_rows` sind frei erfunden, keine echten Kontoauszugszeilen
+<!-- Zum Beispiel: so steht es auf meinem Kontoauszug, oder ein Link zur Seite des Händlers -->
 
-## Warum ist diese Änderung korrekt?
-
-<!-- Kurz: woher weißt du, dass diese Zuordnung stimmt? Eigene Erfahrung, Bank-Website, öffentliche Quelle? -->
+- [ ] Keine Beträge, Kontodaten, E-Mail-Adressen oder Namen von Privatpersonen
+- [ ] Bei einem Bankformat: Die Beispielzeile ist erfunden
